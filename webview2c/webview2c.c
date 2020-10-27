@@ -131,6 +131,22 @@ ICoreWebView2 *m_controlsWebView;
 
 EventRegistrationToken m_controlsUIMessageBrokerToken = {0};
 
+#define UNKNOWN_WITH_INVOKE(type, name, invoke_signature, invoke_impl)\
+static int name ## _reference_counter = 1;\
+static HRESULT __stdcall name ## _QueryInterface(type *This, REFIID riid, void **ppvObject) { This; riid; ppvObject = NULL; return S_OK; }\
+static ULONG __stdcall name ## _AddRef(type *This) { This; return ++ name ## _reference_counter; }\
+static ULONG __stdcall name ## _Release(type *This) { This; return -- name ## _reference_counter; }\
+static HRESULT name ## _Invoke ## invoke_signature ## invoke_impl ## ;\
+type ## Vtbl name ## _vtbl = {name ## _QueryInterface, name ## _AddRef, name ## _Release, name ## _Invoke};\
+type name = { & name ## _vtbl }
+
+UNKNOWN_WITH_INVOKE(ICoreWebView2NavigationCompletedEventHandler, navigation_complete_handler, (ICoreWebView2NavigationCompletedEventHandler *This, ICoreWebView2 *sender, ICoreWebView2NavigationCompletedEventArgs *args),
+    {
+        OutputDebugString(L"we did it!\n");
+        return S_OK;
+    });
+
+
 int i2_ref = 1;
 HRESULT __stdcall i2_QueryInterface(ICoreWebView2WebMessageReceivedEventHandler *This, REFIID riid, void **ppvObject) { This; riid; ppvObject; *ppvObject = NULL; elog(L"i2_QueryInterface\n"); return S_OK; }
 ULONG __stdcall i2_AddRef(ICoreWebView2WebMessageReceivedEventHandler *This) { This; elog(L"i2_AddRef %p\n", This); return ++i2_ref; }
