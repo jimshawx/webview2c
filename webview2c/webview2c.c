@@ -1,27 +1,19 @@
-// webview2c.cpp : Defines the entry point for the application.
-//
-
-#include "framework.h"
-#include "webview2c.h"
+#include <windows.h>
+#include <shlobj.h>
 
 #define interface struct
-
 #include <WebView2.h>
-//#include <WebView2EnvironmentOptions.h>
-
-#define MAX_LOADSTRING 100
 
 // Global Variables:
 HINSTANCE hInst;                                // current instance
 HWND hWnd;                                      // current window
-WCHAR szTitle[MAX_LOADSTRING];                  // The title bar text
-WCHAR szWindowClass[MAX_LOADSTRING];            // the main window class name
+WCHAR *szTitle = L"WebView2";                  // The title bar text
+WCHAR *szWindowClass = L"WebView2";            // the main window class name
 
 // Forward declarations of functions included in this code module:
 ATOM                MyRegisterClass(HINSTANCE hInstance);
 BOOL                InitInstance(HINSTANCE, int);
 LRESULT CALLBACK    WndProc(HWND, UINT, WPARAM, LPARAM);
-INT_PTR CALLBACK    About(HWND, UINT, WPARAM, LPARAM);
 
 int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                      _In_opt_ HINSTANCE hPrevInstance,
@@ -35,11 +27,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     if (err != S_OK)
         return 0;
 
-    // TODO: Place code here.
-
     // Initialize global strings
-    LoadStringW(hInstance, IDS_APP_TITLE, szTitle, MAX_LOADSTRING);
-    LoadStringW(hInstance, IDC_WEBVIEW2C, szWindowClass, MAX_LOADSTRING);
     MyRegisterClass(hInstance);
 
     // Perform application initialization:
@@ -48,18 +36,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         return FALSE;
     }
 
-    HACCEL hAccelTable = LoadAccelerators(hInstance, MAKEINTRESOURCE(IDC_WEBVIEW2C));
-
     MSG msg;
-
     // Main message loop:
     while (GetMessage(&msg, NULL, 0, 0))
     {
-        if (!TranslateAccelerator(msg.hwnd, hAccelTable, &msg))
-        {
-            TranslateMessage(&msg);
-            DispatchMessage(&msg);
-        }
+        TranslateMessage(&msg);
+        DispatchMessage(&msg);
     }
 
     CoUninitialize();
@@ -79,16 +61,16 @@ ATOM MyRegisterClass(HINSTANCE hInstance)
     wcex.cbSize = sizeof(WNDCLASSEX);
 
     wcex.style          = CS_HREDRAW | CS_VREDRAW;
-    wcex.lpfnWndProc = DefWindowProc; //WndProc;
+    wcex.lpfnWndProc    = WndProc;
     wcex.cbClsExtra     = 0;
     wcex.cbWndExtra     = 0;
     wcex.hInstance      = hInstance;
-    wcex.hIcon          = LoadIcon(hInstance, MAKEINTRESOURCE(IDI_WEBVIEW2C));
+    wcex.hIcon          = NULL;
     wcex.hCursor        = LoadCursor(NULL, IDC_ARROW);
     wcex.hbrBackground  = (HBRUSH)(COLOR_WINDOW+1);
-    wcex.lpszMenuName   = MAKEINTRESOURCEW(IDC_WEBVIEW2C);
+    wcex.lpszMenuName   = NULL;
     wcex.lpszClassName  = szWindowClass;
-    wcex.hIconSm        = LoadIcon(wcex.hInstance, MAKEINTRESOURCE(IDI_SMALL));
+    wcex.hIconSm        = NULL;
 
     return RegisterClassExW(&wcex);
 }
@@ -118,70 +100,37 @@ void ShowError(DWORD err)
     LocalFree(address);
 }
 
-//#define BROWSER_PATH L"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\86.0.622.51"
-#define BROWSER_PATH NULL
-
-#define USER_PATH L"C:\\Users\\Jim\\AppData\\Roaming\\Microsoft\\WebView2Browser\\UserData"
-//#define BROWSER_PATH L"C:\\Users\\Jim\\AppData\\Roaming\\Microsoft\\WebView2Browser\\BrowserData"
-
-
 ICoreWebView2Environment *m_uiEnv;
 ICoreWebView2Controller *m_uiControl;
 ICoreWebView2 *m_controlsWebView;
 
 EventRegistrationToken m_controlsUIMessageBrokerToken = {0};
 
-#define UNKNOWN_WITH_INVOKE(type, name, invoke_signature, invoke_impl)\
+#define ESC(...) __VA_ARGS__
+#define IUNKNOWN_WITH_INVOKE(name, type, invoke_signature, invoke_impl)\
 static int name ## _reference_counter = 1;\
 static HRESULT __stdcall name ## _QueryInterface(type *This, REFIID riid, void **ppvObject) { This; riid; ppvObject = NULL; return S_OK; }\
 static ULONG __stdcall name ## _AddRef(type *This) { This; return ++ name ## _reference_counter; }\
 static ULONG __stdcall name ## _Release(type *This) { This; return -- name ## _reference_counter; }\
-static HRESULT name ## _Invoke ## invoke_signature ## invoke_impl ## ;\
-type ## Vtbl name ## _vtbl = {name ## _QueryInterface, name ## _AddRef, name ## _Release, name ## _Invoke};\
+static HRESULT name ## _Invoke ( type *This, invoke_signature ) invoke_impl ;\
+static type ## Vtbl name ## _vtbl = {name ## _QueryInterface, name ## _AddRef, name ## _Release, name ## _Invoke};\
 type name = { & name ## _vtbl }
 
-UNKNOWN_WITH_INVOKE(ICoreWebView2NavigationCompletedEventHandler, navigation_complete_handler, (ICoreWebView2NavigationCompletedEventHandler *This, ICoreWebView2 *sender, ICoreWebView2NavigationCompletedEventArgs *args),
-    {
-        OutputDebugString(L"we did it!\n");
-        return S_OK;
-    });
-
-
-int i2_ref = 1;
-HRESULT __stdcall i2_QueryInterface(ICoreWebView2WebMessageReceivedEventHandler *This, REFIID riid, void **ppvObject) { This; riid; ppvObject; *ppvObject = NULL; elog(L"i2_QueryInterface\n"); return S_OK; }
-ULONG __stdcall i2_AddRef(ICoreWebView2WebMessageReceivedEventHandler *This) { This; elog(L"i2_AddRef %p\n", This); return ++i2_ref; }
-ULONG __stdcall i2_Release(ICoreWebView2WebMessageReceivedEventHandler *This) { This; elog(L"i2_Release %p\n", This); return --i2_ref; }
-HRESULT __stdcall i2_Invoke(ICoreWebView2WebMessageReceivedEventHandler *This, ICoreWebView2 *sender, ICoreWebView2WebMessageReceivedEventArgs *args)
+IUNKNOWN_WITH_INVOKE(navigation_complete_handler, ICoreWebView2NavigationCompletedEventHandler, ESC(ICoreWebView2 *sender, ICoreWebView2NavigationCompletedEventArgs *args),
 {
-    elog(L"i2_Invoke\n");
-
-    elog(L"got a message!\n");
+    OutputDebugString(L"navigation complete!\n");
     return S_OK;
-}
+});
 
-ICoreWebView2WebMessageReceivedEventHandlerVtbl event_handler_vtbl =
+IUNKNOWN_WITH_INVOKE(web_message_received_handler, ICoreWebView2WebMessageReceivedEventHandler, ESC(ICoreWebView2 *sender, ICoreWebView2WebMessageReceivedEventArgs *args),
 {
-    i2_QueryInterface,
-    i2_AddRef,
-    i2_Release,
-    i2_Invoke,
-};
+    OutputDebugString(L"web message!\n");
+    return S_OK;
+});
 
-ICoreWebView2WebMessageReceivedEventHandler event_handler =
-{
-    &event_handler_vtbl
-};
-
-
-int i1_ref = 1;
-HRESULT __stdcall i1_QueryInterface(ICoreWebView2CreateCoreWebView2ControllerCompletedHandler *This, REFIID riid, void **ppvObject) { This; riid; ppvObject; *ppvObject = NULL; elog(L"i1_QueryInterface\n"); return S_OK; }
-ULONG __stdcall i1_AddRef(ICoreWebView2CreateCoreWebView2ControllerCompletedHandler *This) { This; elog(L"i1_AddRef %p\n", This); return ++i1_ref; }
-ULONG __stdcall i1_Release(ICoreWebView2CreateCoreWebView2ControllerCompletedHandler *This) { This; elog(L"i1_Release %p\n", This); return --i1_ref; }
-HRESULT __stdcall i1_Invoke(ICoreWebView2CreateCoreWebView2ControllerCompletedHandler *This, HRESULT result, ICoreWebView2Controller *created_controller)
+IUNKNOWN_WITH_INVOKE(create_webview2_controller_handler, ICoreWebView2CreateCoreWebView2ControllerCompletedHandler, ESC(HRESULT result, ICoreWebView2Controller *created_controller),
 {
     This; created_controller;
-
-    elog(L"i1_Invoke\n");
 
     if (result != S_OK || created_controller == NULL)
     {
@@ -203,19 +152,15 @@ HRESULT __stdcall i1_Invoke(ICoreWebView2CreateCoreWebView2ControllerCompletedHa
     err = m_controlsWebView->lpVtbl->get_Settings(m_controlsWebView, &settings);
     //err = settings->lpVtbl->put_AreDevToolsEnabled(settings, FALSE);
 
-    event_handler.lpVtbl->AddRef(&event_handler);
+    err = m_controlsWebView->lpVtbl->add_WebMessageReceived(m_controlsWebView , &web_message_received_handler, &m_controlsUIMessageBrokerToken);
+    assert(err == S_OK);
 
-    err = m_controlsWebView->lpVtbl->add_WebMessageReceived(m_controlsWebView , &event_handler, &m_controlsUIMessageBrokerToken);
+    err = m_controlsWebView->lpVtbl->add_NavigationCompleted(m_controlsWebView, &navigation_complete_handler, &m_controlsUIMessageBrokerToken);
     assert(err == S_OK);
 
     RECT rect;
-    err = m_uiControl->lpVtbl->get_Bounds(m_uiControl, &rect);
-    assert(err == S_OK);
     GetClientRect(hWnd, &rect);
     err = m_uiControl->lpVtbl->put_Bounds(m_uiControl, rect);
-    assert(err == S_OK);
-    rect.top = rect.bottom = rect.left = rect.right = 0;
-    err = m_uiControl->lpVtbl->get_Bounds(m_uiControl, &rect);
     assert(err == S_OK);
 
     UpdateWindow(hWnd);
@@ -229,35 +174,14 @@ HRESULT __stdcall i1_Invoke(ICoreWebView2CreateCoreWebView2ControllerCompletedHa
     }
 
     err = m_controlsWebView->lpVtbl->Navigate(m_controlsWebView, L"https://news.ycombinator.com");
-    //err = m_controlsWebView->lpVtbl->Navigate(m_controlsWebView, L"https://www.microsoft.com");
     assert(err == S_OK);
 
     return S_OK;
-}
+});
 
-ICoreWebView2CreateCoreWebView2ControllerCompletedHandlerVtbl handler_vtbl=
-{
-    i1_QueryInterface,
-    i1_AddRef,
-    i1_Release,
-    i1_Invoke,
-};
-
-ICoreWebView2CreateCoreWebView2ControllerCompletedHandler handler =
-{
-    &handler_vtbl
-};
-
-int i0_ref=1;
-HRESULT __stdcall i0_QueryInterface(ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler *This, REFIID riid, void **ppvObject) { This; riid; ppvObject; *ppvObject = NULL; elog(L"i0_QueryInterface\n"); return S_OK; }
-ULONG __stdcall i0_AddRef(ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler *This) { This; elog(L"i0_AddRef %p\n", This); return ++i0_ref; }
-ULONG __stdcall i0_Release(ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler *This) { This; elog(L"i0_Release %p\n", This); return --i0_ref; }
-
-HRESULT __stdcall i0_Invoke(ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler *This, HRESULT result, ICoreWebView2Environment *created_environment) 
+IUNKNOWN_WITH_INVOKE(create_webview2_environment_handler, ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, ESC(HRESULT result, ICoreWebView2Environment *created_environment),
 {
     This;
-
-    elog(L"i0_Invoke\n");
 
     if (result != S_OK || created_environment == NULL)
     {
@@ -269,26 +193,28 @@ HRESULT __stdcall i0_Invoke(ICoreWebView2CreateCoreWebView2EnvironmentCompletedH
 
     m_uiEnv = created_environment;
 
-    handler.lpVtbl->AddRef(&handler);
-
     HRESULT err;
-    err = m_uiEnv->lpVtbl->CreateCoreWebView2Controller(m_uiEnv, hWnd, &handler);
+    err = m_uiEnv->lpVtbl->CreateCoreWebView2Controller(m_uiEnv, hWnd, &create_webview2_controller_handler);
     assert(err == S_OK);
 
     return S_OK;
-}
+});
 
-ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandlerVtbl vtbl =
+wchar_t *GetAppDataDirectory()
 {
-    i0_QueryInterface,
-    i0_AddRef,
-    i0_Release,
-    i0_Invoke,
-};
-static ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler callbacks =
-{
-    &vtbl
-};
+    static wchar_t path[MAX_PATH];
+
+    HRESULT err = SHGetFolderPath(NULL, CSIDL_APPDATA, NULL, 0, path);
+    if (err != S_OK)
+    {
+        wcscpy_s(path, MAX_PATH, L".\\");
+        return path;
+    }
+
+    wcscat_s(path, MAX_PATH, L"\\Microsoft\\");
+    wcscat_s(path, MAX_PATH, szTitle);
+    return path;
+}
 
 //
 //   FUNCTION: InitInstance(HINSTANCE, int)
@@ -300,8 +226,6 @@ static ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler callbacks =
 //        In this function, we save the instance handle in a global variable and
 //        create and display the main program window.
 //
-
-
 
 BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
 {
@@ -316,16 +240,17 @@ BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
    ShowWindow(hWnd, nCmdShow);
    UpdateWindow(hWnd);
 
-   callbacks.lpVtbl->AddRef(&callbacks);
+   wchar_t *user_data = GetAppDataDirectory();
+   wcscat_s(user_data, MAX_PATH, L"\\User Data");
 
-   HRESULT err = CreateCoreWebView2EnvironmentWithOptions(BROWSER_PATH, USER_PATH, NULL, &callbacks);
+   HRESULT err = CreateCoreWebView2EnvironmentWithOptions(NULL, user_data, NULL, &create_webview2_environment_handler);
    if (err != S_OK)
        ShowError(err);
 
 
    return TRUE;
 }
-/*
+
 //
 //  FUNCTION: WndProc(HWND, UINT, WPARAM, LPARAM)
 //
@@ -340,23 +265,6 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
     switch (message)
     {
-    case WM_COMMAND:
-        {
-            int wmId = LOWORD(wParam);
-            // Parse the menu selections:
-            switch (wmId)
-            {
-            case IDM_ABOUT:
-                DialogBox(hInst, MAKEINTRESOURCE(IDD_ABOUTBOX), hWnd, About);
-                break;
-            case IDM_EXIT:
-                DestroyWindow(hWnd);
-                break;
-            default:
-                return DefWindowProc(hWnd, message, wParam, lParam);
-            }
-        }
-        break;
     case WM_PAINT:
         {
             PAINTSTRUCT ps;
@@ -384,23 +292,3 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
     return 0;
 }
 
-// Message handler for about box.
-INT_PTR CALLBACK About(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam)
-{
-    UNREFERENCED_PARAMETER(lParam);
-    switch (message)
-    {
-    case WM_INITDIALOG:
-        return (INT_PTR)TRUE;
-
-    case WM_COMMAND:
-        if (LOWORD(wParam) == IDOK || LOWORD(wParam) == IDCANCEL)
-        {
-            EndDialog(hDlg, LOWORD(wParam));
-            return (INT_PTR)TRUE;
-        }
-        break;
-    }
-    return (INT_PTR)FALSE;
-}
-*/
