@@ -112,7 +112,7 @@ static int name ## _reference_counter = 1;\
 static HRESULT __stdcall name ## _QueryInterface(type *This, REFIID riid, void **ppvObject) { This; riid; ppvObject = NULL; return S_OK; }\
 static ULONG __stdcall name ## _AddRef(type *This) { This; return ++ name ## _reference_counter; }\
 static ULONG __stdcall name ## _Release(type *This) { This; return -- name ## _reference_counter; }\
-static HRESULT name ## _Invoke ( type *This, invoke_signature ) invoke_impl ;\
+static HRESULT __stdcall name ## _Invoke ( type *This, invoke_signature ) invoke_impl ;\
 static type ## Vtbl name ## _vtbl = {name ## _QueryInterface, name ## _AddRef, name ## _Release, name ## _Invoke};\
 type name = { & name ## _vtbl }
 
